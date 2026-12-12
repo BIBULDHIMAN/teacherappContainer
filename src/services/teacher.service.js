@@ -5,6 +5,7 @@ const TEACHERS = [
   { id: 2, name: 'Prof. Rajesh Verma', subject: 'Physics', email: 'rajesh.verma@school.edu' },
   { id: 3, name: 'Meera Iyer', subject: 'Computer Science', email: 'meera.iyer@school.edu' },
   { id: 4, name: 'Meera Iyer', subject: 'Computer Science', email: 'meera.iyer@school.edu' },
+  { id: 5, name: 'Rajesh Kumar', subject: 'Physics', email: 'rajeshkumar@gmail.com' },
 ];
 
 class TeacherService {
