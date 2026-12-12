@@ -1,0 +1,74 @@
+name: CI/CD Deploy to Azure VM
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Build & Verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax & app load check
+        run: |
+          find src -name '*.js' -print0 | xargs -0 -n1 node --check
+          node -e "require('./src/app'); console.log('Express app loaded ok')"
+
+  deploy:
+    name: Deploy Container on Azure VM
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH key
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+        run: |
+          if [ -z "$VM_SSH_KEY" ]; then
+            echo "Missing VM_SSH_KEY secret" >&2
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Pull latest code and rebuild container on VM
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$VM_USER@$VM_HOST" bash -s -- "$REPO_URL" <<'EOF'
+          set -euo pipefail
+          REPO_URL="$1"
+          APP_DIR="$HOME/teacherappContainer"
+
+          if [ ! -d "$APP_DIR/.git" ]; then
+            git clone "$REPO_URL" "$APP_DIR"
+          fi
+
+          cd "$APP_DIR"
+          git fetch origin main
+          git reset --hard origin/main
+
+          docker compose up -d --build
+          docker image prune -f
+          docker compose ps
+          EOF
