@@ -1,0 +1,10 @@
+services:
+  teacherapp:
+    build: .
+    container_name: teacherapp
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-3001}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
